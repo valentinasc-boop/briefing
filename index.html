@@ -1,16 +1,9 @@
 <!DOCTYPE html>
-<script type="application/json" id="cowork-artifact-meta">
-{
-  "name": "Briefing Economico",
-  "schemaVersion": 1,
-  "description": "Briefing económico diario — actualizado cada mañana a las 8:00 AM con noticias económicas de Argentina, Latam y el mundo. Incluye panel de fuentes directas."
-}
-</script>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Briefing Económico</title>
+<title>Briefing Económico en vivo</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
 <style>
 :root{color-scheme:light;--ink:#0f172a;--muted:#64748b;--faint:#94a3b8;--line:#e8ebf0;--card:#fff;--bg:#eef1f5;--navy:#1e3a5f;--accent:#2563eb;--up:#059669;--down:#dc2626;}
@@ -19,101 +12,212 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .header{background:linear-gradient(135deg,#0a0a1a 0%,#16233f 55%,#1e3a5f 100%);color:#fff;padding:24px 22px 20px;}
 .header-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
 .header h1{font-size:21px;font-weight:750;letter-spacing:-0.4px;}
-.header .edition{font-size:12px;opacity:.6;margin-top:4px;}
-.countdown{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 14px;text-align:center;flex-shrink:0;}
-.countdown .num{font-size:22px;font-weight:750;line-height:1;color:#f5c869;}
-.countdown .lbl{font-size:9px;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-top:4px;}
-.tag-row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
-.tag{font-size:10px;font-weight:600;padding:3px 10px;border-radius:20px;letter-spacing:.4px;text-transform:uppercase;}
-.tag-arg{background:rgba(74,144,226,.25);color:#90c5f7;border:1px solid rgba(74,144,226,.3);}
-.tag-latam{background:rgba(80,200,120,.2);color:#7de0a0;border:1px solid rgba(80,200,120,.25);}
-.tag-world{background:rgba(220,160,60,.2);color:#f5c869;border:1px solid rgba(220,160,60,.25);}
+.header .edition{font-size:12px;opacity:.65;margin-top:4px;}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#7de0a0;margin-top:12px;}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.25);}
+button.refresh{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;}
+button.refresh:hover{background:rgba(255,255,255,.18);}
 .body{padding:16px;max-width:920px;margin:0 auto;}
-#updated-at{font-size:11px;color:var(--faint);text-align:right;margin-bottom:14px;}
+#updated-at{font-size:11px;color:var(--faint);text-align:right;margin-bottom:4px;}
 .section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--faint);margin:22px 4px 11px;}
 .metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
 .metric{background:var(--card);border-radius:12px;padding:13px 15px;box-shadow:0 1px 3px rgba(15,23,42,.06);border:1px solid var(--line);}
 .metric .m-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);}
-.metric .m-value{font-size:21px;font-weight:750;margin-top:6px;letter-spacing:-0.5px;}
+.metric .m-value{font-size:21px;font-weight:750;margin-top:6px;letter-spacing:-0.5px;font-variant-numeric:tabular-nums;}
 .metric .m-sub{font-size:11px;color:var(--faint);margin-top:3px;}
-.metric .m-sub.up{color:var(--up);font-weight:600;}.metric .m-sub.down{color:var(--down);font-weight:600;}
+.metric .m-sub .up{color:var(--up);font-weight:600;}.metric .m-sub .down{color:var(--down);font-weight:600;}
 .metric.accent{border-left:3px solid var(--accent);}
+.metric .m-date{font-size:10px;color:var(--faint);margin-top:4px;}
 .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;}
 .chart-card{background:var(--card);border-radius:12px;padding:15px 16px 12px;box-shadow:0 1px 3px rgba(15,23,42,.06);border:1px solid var(--line);}
 .chart-card h3{font-size:13px;font-weight:700;}
 .chart-card .ch-sub{font-size:11px;color:var(--faint);margin-top:2px;margin-bottom:8px;}
 .chart-wrap{position:relative;height:180px;}
-.news-item{background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(15,23,42,.06);border:1px solid var(--line);border-left:3px solid var(--navy);}
-.news-item.latam{border-left-color:var(--up);}.news-item.world{border-left-color:#d97706;}
-.news-source{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:5px;}
-.news-title{font-size:14px;font-weight:650;color:#111827;line-height:1.35;margin-bottom:6px;}
-.news-body{font-size:13px;color:#4b5563;line-height:1.55;}
-.news-url{display:inline-block;margin-top:8px;font-size:11px;color:var(--navy);text-decoration:none;font-weight:600;}
-.news-url:hover{text-decoration:underline;}
+.note{background:var(--card);border-radius:12px;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--navy);font-size:13px;color:#4b5563;line-height:1.55;}
 .sources-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;}
 .source-card{background:var(--card);border-radius:12px;padding:12px 14px;text-decoration:none;display:flex;align-items:center;gap:10px;box-shadow:0 1px 3px rgba(15,23,42,.06);border:1px solid var(--line);}
 .source-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
 .source-info .name{font-size:13px;font-weight:600;color:#111827;}
 .source-info .desc{font-size:11px;color:var(--faint);margin-top:1px;}
-.foot{font-size:10px;color:var(--faint);text-align:center;margin-top:18px;line-height:1.5;}
+.foot{font-size:10px;color:var(--faint);text-align:center;margin-top:18px;line-height:1.6;}
+.foot a{color:var(--faint);}
 </style>
 </head>
 <body>
 <div class="header">
-<div class="header-row">
-<div><h1>📰 Briefing Económico</h1><div class="edition">Lunes 7 de diciembre de 2026</div></div>
-<div class="countdown"><div class="num" id="cd-num">—</div><div class="lbl">días → IPC noviembre</div></div>
+  <div class="header-row">
+    <div>
+      <h1>📰 Briefing Económico</h1>
+      <div class="edition" id="edition">—</div>
+      <div class="live">Datos en vivo</div>
+    </div>
+    <button class="refresh" onclick="cargar()">Actualizar</button>
+  </div>
 </div>
-<div class="tag-row"><span class="tag tag-arg">🇦🇷 Argentina</span><span class="tag tag-latam">🌎 Latam</span><span class="tag tag-world">🌐 Global</span></div>
-</div>
+
 <div class="body">
-<div id="updated-at">Actualizado a las 08:00 del lunes 7 de dic · lunes no laborable con fines turísticos en Argentina (feriado puente; bancos cerrados hasta el martes 8), por lo que los valores de dólar, riesgo país, Merval y reservas corresponden al cierre del viernes 4, última rueda operativa: el riesgo país bajó 6,2% (-61 puntos) hasta los 923 puntos básicos, tras haber tocado un máximo intradiario de 1.054 el jueves, mientras los ADR argentinos treparon hasta 8,8% en Wall Street liderados por Grupo Supervielle; el Merval sumó 2,6% en pesos (83.106 puntos) y 1,9% en dólares; y las reservas del BCRA subieron u$s85 millones hasta los u$s49.251 millones tras una nueva compra del Central por u$s30 millones</div>
-<div class="section-title">Tipo de cambio</div>
-<div class="metric-grid">
-<div class="metric accent"><div class="m-label">Dólar Blue</div><div class="m-value">$1.665</div><div class="m-sub">venta, sin cambios desde el jueves · compra $1.645</div></div>
-<div class="metric"><div class="m-label">Oficial (BNA)</div><div class="m-value">$1.645</div><div class="m-sub">venta minorista · compra $1.595 · mayorista $1.621 (+0,2%)</div></div>
-<div class="metric"><div class="m-label">MEP</div><div class="m-value">$1.654</div><div class="m-sub up">brecha de 2,0% contra el mayorista</div></div>
-<div class="metric"><div class="m-label">CCL</div><div class="m-value">$1.755</div><div class="m-sub up">brecha de 8,3% con el mayorista</div></div>
+  <div id="updated-at">Cargando datos…</div>
+
+  <div class="section-title">Tipo de cambio (venta)</div>
+  <div class="metric-grid">
+    <div class="metric accent"><div class="m-label">Dólar Blue</div><div class="m-value" id="v-blue">…</div><div class="m-sub" id="s-blue"></div><div class="m-date" id="d-blue"></div></div>
+    <div class="metric"><div class="m-label">Oficial (minorista)</div><div class="m-value" id="v-oficial">…</div><div class="m-sub" id="s-oficial"></div><div class="m-date" id="d-oficial"></div></div>
+    <div class="metric"><div class="m-label">Mayorista</div><div class="m-value" id="v-mayorista">…</div><div class="m-sub" id="s-mayorista"></div><div class="m-date" id="d-mayorista"></div></div>
+    <div class="metric"><div class="m-label">MEP</div><div class="m-value" id="v-bolsa">…</div><div class="m-sub" id="s-bolsa"></div><div class="m-date" id="d-bolsa"></div></div>
+    <div class="metric"><div class="m-label">CCL</div><div class="m-value" id="v-contadoconliqui">…</div><div class="m-sub" id="s-contadoconliqui"></div><div class="m-date" id="d-contadoconliqui"></div></div>
+    <div class="metric"><div class="m-label">Tarjeta</div><div class="m-value" id="v-tarjeta">…</div><div class="m-sub" id="s-tarjeta"></div><div class="m-date" id="d-tarjeta"></div></div>
+  </div>
+
+  <div class="section-title">Indicadores</div>
+  <div class="metric-grid">
+    <div class="metric"><div class="m-label">Riesgo país</div><div class="m-value" id="v-riesgo">…</div><div class="m-sub" id="s-riesgo"></div><div class="m-date" id="d-riesgo"></div></div>
+    <div class="metric"><div class="m-label">Reservas brutas BCRA</div><div class="m-value" id="v-reservas">…</div><div class="m-sub" id="s-reservas"></div><div class="m-date" id="d-reservas"></div></div>
+    <div class="metric"><div class="m-label">Inflación mensual</div><div class="m-value" id="v-ipc">…</div><div class="m-sub" id="s-ipc"></div><div class="m-date" id="d-ipc"></div></div>
+    <div class="metric"><div class="m-label">Inflación 12 meses</div><div class="m-value" id="v-ipc12">…</div><div class="m-sub" id="s-ipc12"></div><div class="m-date" id="d-ipc12"></div></div>
+  </div>
+
+  <div class="section-title">Tendencias</div>
+  <div class="chart-grid">
+    <div class="chart-card"><h3>Dólar blue y CCL</h3><div class="ch-sub">Venta · últimos 60 días</div><div class="chart-wrap"><canvas id="c-dolar"></canvas></div></div>
+    <div class="chart-card"><h3>Riesgo país</h3><div class="ch-sub">Puntos básicos · últimos 90 días</div><div class="chart-wrap"><canvas id="c-riesgo"></canvas></div></div>
+    <div class="chart-card"><h3>Reservas brutas del BCRA</h3><div class="ch-sub">Miles de millones de USD · últimos 90 días</div><div class="chart-wrap"><canvas id="c-reservas"></canvas></div></div>
+    <div class="chart-card"><h3>Inflación mensual (IPC INDEC)</h3><div class="ch-sub">% mensual · últimos 12 meses</div><div class="chart-wrap"><canvas id="c-ipc"></canvas></div></div>
+  </div>
+
+  <div class="section-title">Titulares</div>
+  <div class="note">Los titulares del día te llegan a las 7:30 por la tarea programada de ChatGPT. Para el Merval y las acciones, usá los links de abajo.</div>
+
+  <div class="section-title">Fuentes directas</div>
+  <div class="sources-grid">
+    <a href="https://www.infobae.com/economia/" target="_blank" class="source-card"><div class="source-dot" style="background:#e53e3e;"></div><div class="source-info"><div class="name">Infobae</div><div class="desc">Economía</div></div></a>
+    <a href="https://www.ambito.com/economia" target="_blank" class="source-card"><div class="source-dot" style="background:#2b6cb0;"></div><div class="source-info"><div class="name">Ámbito</div><div class="desc">Mercados y finanzas</div></div></a>
+    <a href="https://www.cronista.com/economia-politica/" target="_blank" class="source-card"><div class="source-dot" style="background:#276749;"></div><div class="source-info"><div class="name">El Cronista</div><div class="desc">Economía y política</div></div></a>
+    <a href="https://www.lanacion.com.ar/economia/" target="_blank" class="source-card"><div class="source-dot" style="background:#1a365d;"></div><div class="source-info"><div class="name">La Nación</div><div class="desc">Economía</div></div></a>
+    <a href="https://www.byma.com.ar/" target="_blank" class="source-card"><div class="source-dot" style="background:#744210;"></div><div class="source-info"><div class="name">BYMA</div><div class="desc">Merval y acciones</div></div></a>
+    <a href="https://www.bloomberglinea.com/latinoamerica/" target="_blank" class="source-card"><div class="source-dot" style="background:#553c9a;"></div><div class="source-info"><div class="name">Bloomberg Línea</div><div class="desc">Latinoamérica</div></div></a>
+  </div>
+
+  <div class="foot">Datos: <a href="https://dolarapi.com" target="_blank">DolarApi</a> (cotizaciones), <a href="https://argentinadatos.com" target="_blank">ArgentinaDatos</a> (riesgo país, inflación e historia del dólar) y <a href="https://www.bcra.gob.ar/" target="_blank">API del BCRA</a> (reservas).<br>Cada dato muestra la fecha de su última actualización. Los fines de semana y feriados se ve el último cierre.</div>
 </div>
-<div class="section-title">Mercado</div>
-<div class="metric-grid">
-<div class="metric"><div class="m-label">Riesgo país</div><div class="m-value">923 pb</div><div class="m-sub up">cedió 6,2% (-61 pb) el viernes, el nivel más bajo de la semana tras tocar 1.054 el jueves</div></div>
-<div class="metric"><div class="m-label">Merval (USD)</div><div class="m-value">47,60 pts</div><div class="m-sub up">+1,9% el viernes, de la mano del rebote de los ADR en Wall Street</div></div>
-<div class="metric"><div class="m-label">Merval (pesos)</div><div class="m-value">83.106</div><div class="m-sub up">+2,6% el viernes; los ADR treparon hasta 8,8%, liderados por Grupo Supervielle</div></div>
-<div class="metric"><div class="m-label">Reservas brutas</div><div class="m-value">US$49.251 M</div><div class="m-sub up">+US$85 M en la última rueda, tras una nueva compra del BCRA por US$30 M</div></div>
-</div>
-<div class="section-title">Tendencias</div>
-<div class="chart-grid">
-<div class="chart-card"><h3>Reservas brutas del BCRA</h3><div class="ch-sub">En miles de millones de USD · 2026 (aprox.)</div><div class="chart-wrap"><canvas id="reservasChart"></canvas></div></div>
-<div class="chart-card"><h3>Dólar blue</h3><div class="ch-sub">Venta · evolución reciente (aprox.)</div><div class="chart-wrap"><canvas id="blueChart"></canvas></div></div>
-</div>
-<div class="section-title">Titulares del día</div>
-<div id="briefing-content">
-<div class="news-item"><div class="news-source">CANAL26 · MERCADOS</div><div class="news-title">El riesgo país cayó 61 puntos y las acciones argentinas treparon hasta 8,8% en Wall Street</div><div class="news-body">El indicador de JP Morgan retrocedió a 923 puntos básicos el viernes, un día después de tocar un máximo intradiario de 1.054. Los ADR argentinos rebotaron con fuerza: Grupo Supervielle lideró las subas (+8,8%), seguido por Loma Negra (+5,3%) y Banco Macro (+4,7%). Los bonos también avanzaron, con el Global 2035 subiendo 3,1% y el Bonar 2038 ganando 2,6%. El BCRA compró u$s211 millones durante la semana.</div><a href="https://www.canal26.com/economia/2026/12/04/el-riesgo-pais-cayo-61-puntos-los-bonos-repuntaron-y-las-acciones-argentinas-subieron-hasta-88-asi-opero-la-economia-argentina-hoy-viernes-4-de-diciembre/" class="news-url" target="_blank">Leer nota →</a></div>
-<div class="news-item"><div class="news-source">PERFIL · DÓLAR</div><div class="news-title">El riesgo país bajó a 923 puntos y el dólar volvió a $1.645 mientras el mercado se prepara para los feriados</div><div class="news-body">Con la city a puertas de un fin de semana largo de cuatro días, el riesgo país cedió 6,2% hasta los 923 puntos básicos. El dólar mayorista subió 0,2% a $1.621, el MEP cerró en $1.654 y el CCL en $1.755. El MSCI Merval avanzó 2,6% en pesos (83.106 puntos) y 1,9% en dólares, con Grupo Supervielle (+6,9%) y Banco Macro (+4,8%) entre las mayores subas. El BCRA compró u$s30 millones y las reservas brutas subieron a u$s49.251 millones.</div><a href="https://www.perfil.com/economia/el-riesgo-pais-baja-a-969-puntos-y-el-dolar-vuelve-a-1645-mientras-el-mercado-se-prepara-para-los-feriados-aeXHT8I7ljiE" class="news-url" target="_blank">Leer nota →</a></div>
-<div class="news-item"><div class="news-source">DOLARHOY · BCRA</div><div class="news-title">El dólar oficial llegó a su récord de $1.645 y el BCRA ya compró u$s99 millones en diciembre</div><div class="news-body">El dólar minorista en el Banco Nación se mantuvo estable en $1.595 (compra) y $1.645 (venta), su valor más alto del año. El blue cotizó sin cambios en $1.645 (compra) y $1.665 (venta). El Banco Central encadenó compras en las primeras ruedas de diciembre y acumula u$s99 millones adquiridos en lo que va del mes, tras quedarse con u$s61 millones el jueves y elevar las reservas brutas a u$s49.166 millones.</div><a href="https://dolarhoy.com/dolar/el-dolar-oficial-arranca-en-su-record-de-1-645-y-el-bcra-ya-compro-us-99-millones-en-diciembre-20261241150" class="news-url" target="_blank">Leer nota →</a></div>
-<div class="news-item"><div class="news-source">CANAL26 · BANCOS</div><div class="news-title">Los bancos estarán cerrados cuatro días en diciembre: qué trámites conviene hacer antes</div><div class="news-body">Por el feriado puente del lunes 7 y el feriado inamovible del martes 8 (Inmaculada Concepción de María), las sucursales bancarias de todo el país permanecen cerradas desde el sábado 5 hasta el martes 8 de diciembre. La atención presencial se retoma el miércoles 9, aunque siguen funcionando los cajeros automáticos, el home banking y las billeteras virtuales.</div><a href="https://www.canal26.com/economia/2026/12/03/los-bancos-estaran-cerrados-cuatro-dias-en-diciembre-que-tramites-conviene-hacer-antes-del-viernes-4/" class="news-url" target="_blank">Leer nota →</a></div>
-<div class="news-item"><div class="news-source">IPROUP · INFLACIÓN</div><div class="news-title">Cuál será la inflación de noviembre y cómo cerrará el IPC 2026 de INDEC</div><div class="news-body">Las consultoras privadas proyectan una inflación de entre 1,6% y 2,1% para noviembre, por debajo del 2,2% registrado en octubre. Con ese dato, el IPC acumulado de 2026 cerraría en un rango de 30,5% a 32%. El INDEC difundirá el número oficial el martes 15 de diciembre, a las 16 horas.</div><a href="https://www.iproup.com/finanzas/73589-inflacion-ipc-indec-consultoras-proyecciones-cierre-anual-dolar-noviembre-2026" class="news-url" target="_blank">Leer nota →</a></div>
-<div class="news-item latam"><div class="news-source">PERFIL · BRASIL</div><div class="news-title">Brasil: los mercados se muestran eufóricos con la designación de Trabuco en Hacienda</div><div class="news-body">Lula eligió al banquero Luiz Carlos Trabuco, presidente del directorio de Bradesco, como nuevo ministro de Hacienda para su cuarto mandato. El mercado leyó la decisión como una señal de disciplina fiscal: el real se apreció, la bolsa de San Pablo saltó y el dólar cayó cerca de 4% hasta ubicarse por debajo de los 5,50 reales. Analistas de Citi advierten que la mejora dependerá de si Trabuco logra impulsar reformas fiscales concretas.</div><a href="https://perfil.com/edicion-impresa/brasil-los-mercados-se-muestran-euforicos-con-la-designacion-de-trabuco-en-hacienda-a8MJp4D1rXa3" class="news-url" target="_blank">Leer nota →</a></div>
-<div class="news-item world"><div class="news-source">LA NACIÓN · WALL STREET</div><div class="news-title">Las acciones de inteligencia artificial se desplomaron y borraron las ganancias semanales en Wall Street</div><div class="news-body">El S&P 500 cayó 1,5% el viernes, a 7.297,07 puntos, el Nasdaq retrocedió 2,4% a 24.186,78 y el Dow Jones perdió 0,8% hasta los 50.760,79. Nvidia fue el mayor lastre del mercado, en medio de dudas sobre si la inteligencia artificial puede generar suficiente rentabilidad para justificar el gasto en chips y centros de datos. Los rendimientos de los bonos bajaron tras un dato de empleo más débil de lo esperado, y el petróleo también cayó.</div><a href="https://www.lanacion.com.ar/usa/how-major-us-stock-indexes-fared-friday-1242026-nid04122026/" class="news-url" target="_blank">Leer nota →</a></div>
-</div>
-<div class="section-title">Fuentes directas</div>
-<div class="sources-grid">
-<a href="https://www.infobae.com/economia/" target="_blank" class="source-card"><div class="source-dot" style="background:#e53e3e;"></div><div class="source-info"><div class="name">Infobae</div><div class="desc">Economía</div></div></a>
-<a href="https://www.ambito.com/economia" target="_blank" class="source-card"><div class="source-dot" style="background:#2b6cb0;"></div><div class="source-info"><div class="name">Ámbito</div><div class="desc">Mercados y finanzas</div></div></a>
-<a href="https://www.cronista.com/economia-politica/" target="_blank" class="source-card"><div class="source-dot" style="background:#276749;"></div><div class="source-info"><div class="name">El Cronista</div><div class="desc">Economía y política</div></div></a>
-<a href="https://www.lanacion.com.ar/economia/" target="_blank" class="source-card"><div class="source-dot" style="background:#1a365d;"></div><div class="source-info"><div class="name">La Nación</div><div class="desc">Economía</div></div></a>
-<a href="https://www.iprofesional.com/finanzas" target="_blank" class="source-card"><div class="source-dot" style="background:#744210;"></div><div class="source-info"><div class="name">iProfesional</div><div class="desc">Finanzas</div></div></a>
-<a href="https://www.bloomberglinea.com/latinoamerica/" target="_blank" class="source-card"><div class="source-dot" style="background:#553c9a;"></div><div class="source-info"><div class="name">Bloomberg</div><div class="desc">Latin America</div></div></a>
-</div>
-<div class="foot">Las cifras corresponden a los últimos cierres de mercado. Los gráficos se actualizan cada mañana con la corrida de la tarea.</div>
-</div>
+
 <script>
-(function(){var target=new Date(2026,11,15);var t=new Date();t.setHours(0,0,0,0);var d=Math.round((target-t)/86400000);var e=document.getElementById('cd-num');if(e)e.textContent=d>0?d:(d===0?'HOY':'—');})();
-function drawCharts(){if(typeof Chart==='undefined'){return setTimeout(drawCharts,120);}var blue='#2563eb',green='#059669';
-new Chart(document.getElementById('reservasChart'),{type:'line',data:{labels:['Lun 30','Mar 1','Mié 2','Jue 3','Vie 4'],datasets:[{data:[47.436,49.373,48.803,49.166,49.251],borderColor:green,backgroundColor:'rgba(5,150,105,0.10)',borderWidth:2.5,fill:true,tension:.3,pointRadius:4,pointBackgroundColor:green}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return 'US$ '+c.parsed.y+' mil M';}}}},scales:{y:{ticks:{callback:function(v){return v+' mil M';},font:{size:10}},grid:{color:'#eef1f5'}},x:{grid:{display:false},ticks:{font:{size:11}}}}}});
-new Chart(document.getElementById('blueChart'),{type:'line',data:{labels:['Lun 30','Mar 1','Mié 2','Jue 3','Vie 4'],datasets:[{data:[1695,1665,1670,1665,1665],borderColor:blue,backgroundColor:'rgba(37,99,235,0.10)',borderWidth:2.5,fill:true,tension:.3,pointRadius:4,pointBackgroundColor:blue}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return '$'+c.parsed.y.toLocaleString('es-AR');}}}},scales:{y:{ticks:{callback:function(v){return '$'+v.toLocaleString('es-AR');},font:{size:10}},grid:{color:'#eef1f5'}},x:{grid:{display:false},ticks:{font:{size:11}}}}}});}
-drawCharts();
+var ARS = new Intl.NumberFormat('es-AR',{maximumFractionDigits:2});
+var charts = {};
+function $(id){return document.getElementById(id);}
+function fecha(s){ // "2026-12-04" o ISO completo
+  var d = new Date(s.length===10 ? s+'T12:00:00' : s);
+  return d.toLocaleDateString('es-AR',{day:'numeric',month:'short'}) + (s.length>10 ? ' ' + d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}) : '');
+}
+function variacion(actual, previo, sufijo){
+  if(previo==null || !isFinite(previo) || previo===0) return '';
+  var p = (actual/previo-1)*100;
+  var cls = p>0.005 ? 'up' : (p<-0.005 ? 'down' : '');
+  var txt = (p>0?'+':'') + p.toFixed(1).replace('.',',') + '%';
+  return '<span class="'+cls+'">'+txt+'</span> ' + (sufijo||'');
+}
+function getJSON(url){ return fetch(url).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); }
+function fallo(ids){ ids.forEach(function(k){ if($('v-'+k)) $('v-'+k).textContent='sin datos'; }); }
+
+// Último valor distinto del de hoy en una serie histórica (para la variación diaria)
+function previoDistintaFecha(serie, campo, fechaHoy){
+  for(var i=serie.length-1;i>=0;i--){ if(serie[i].fecha < fechaHoy) return serie[i][campo]; }
+  return null;
+}
+
+function linea(id, labels, datasets, fmt){
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id),{type:'line',data:{labels:labels,datasets:datasets.map(function(d){return {label:d.label,data:d.data,borderColor:d.color,backgroundColor:d.fill||'transparent',fill:!!d.fill,borderWidth:2,tension:.25,pointRadius:0,pointHitRadius:8};})},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:datasets.length>1,labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:function(c){return (datasets.length>1?c.dataset.label+': ':'')+fmt(c.parsed.y);}}}},
+      scales:{y:{ticks:{callback:function(v){return fmt(v);},font:{size:10}},grid:{color:'#eef1f5'}},x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:10}}}}}});
+}
+function barras(id, labels, data, fmt){
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id),{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:'#1e3a5f',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return fmt(c.parsed.y);}}}},
+      scales:{y:{ticks:{callback:function(v){return fmt(v);},font:{size:10}},grid:{color:'#eef1f5'}},x:{grid:{display:false},ticks:{font:{size:10}}}}}});
+}
+function etiqueta(f){ return new Date(f+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'short'}); }
+
+function cargar(){
+  var hoy = new Date();
+  $('edition').textContent = hoy.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^./,function(c){return c.toUpperCase();});
+  $('updated-at').textContent = 'Cargando datos…';
+  var hoyISO = hoy.toISOString().slice(0,10);
+
+  // 1) Cotizaciones del momento + historia para variación y gráfico
+  var pCot = Promise.all([
+    getJSON('https://dolarapi.com/v1/dolares'),
+    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/blue').catch(function(){return [];}),
+    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/contadoconliqui').catch(function(){return [];}),
+    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa').catch(function(){return [];}),
+    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/oficial').catch(function(){return [];})
+  ]).then(function(r){
+    var actual = {}; r[0].forEach(function(x){ actual[x.casa]=x; });
+    var hist = {blue:r[1], contadoconliqui:r[2], bolsa:r[3], oficial:r[4]};
+    ['blue','oficial','mayorista','bolsa','contadoconliqui','tarjeta'].forEach(function(k){
+      var x = actual[k]; if(!x){ fallo([k]); return; }
+      $('v-'+k).textContent = '$' + ARS.format(x.venta);
+      var dia = x.fechaActualizacion.slice(0,10);
+      var prev = hist[k] ? previoDistintaFecha(hist[k],'venta',dia) : null;
+      var sub = variacion(x.venta, prev, 'vs. día anterior');
+      if(k==='contadoconliqui' && actual.mayorista) sub = 'Brecha con mayorista: ' + ((x.venta/actual.mayorista.venta-1)*100).toFixed(1).replace('.',',') + '%';
+      if(k==='blue' && actual.oficial) sub = (sub? sub+' · ' : '') + 'brecha ' + ((x.venta/actual.oficial.venta-1)*100).toFixed(1).replace('.',',') + '%';
+      $('s-'+k).innerHTML = sub;
+      $('d-'+k).textContent = fecha(x.fechaActualizacion);
+    });
+    var b = r[1].slice(-60), c = r[2].slice(-60);
+    var mapaC = {}; c.forEach(function(x){ mapaC[x.fecha]=x.venta; });
+    if(b.length) linea('c-dolar', b.map(function(x){return etiqueta(x.fecha);}),
+      [{label:'Blue',data:b.map(function(x){return x.venta;}),color:'#2563eb'},
+       {label:'CCL',data:b.map(function(x){return mapaC[x.fecha]!=null?mapaC[x.fecha]:null;}),color:'#d97706'}],
+      function(v){return '$'+ARS.format(v);});
+  }).catch(function(){ fallo(['blue','oficial','mayorista','bolsa','contadoconliqui','tarjeta']); });
+
+  // 2) Riesgo país
+  var pRiesgo = getJSON('https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais').then(function(s){
+    var u = s[s.length-1], p = s[s.length-2];
+    $('v-riesgo').textContent = ARS.format(u.valor) + ' pb';
+    var dif = u.valor - p.valor;
+    $('s-riesgo').innerHTML = '<span class="'+(dif<0?'up':(dif>0?'down':''))+'">'+(dif>0?'+':'')+dif+' pb</span> vs. cierre anterior';
+    $('d-riesgo').textContent = fecha(u.fecha);
+    var t = s.slice(-90);
+    linea('c-riesgo', t.map(function(x){return etiqueta(x.fecha);}), [{label:'Riesgo país',data:t.map(function(x){return x.valor;}),color:'#dc2626',fill:'rgba(220,38,38,.08)'}], function(v){return ARS.format(v);});
+  }).catch(function(){ fallo(['riesgo']); });
+
+  // 3) Reservas BCRA (variable 1, en millones de USD; viene de la más nueva a la más vieja)
+  var pRes = getJSON('https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/1?limit=90').then(function(j){
+    var s = j.results[0].detalle.slice().reverse();
+    var u = s[s.length-1], p = s[s.length-2];
+    $('v-reservas').textContent = 'US$ ' + ARS.format(Math.round(u.valor)) + ' M';
+    var dif = Math.round(u.valor - p.valor);
+    $('s-reservas').innerHTML = '<span class="'+(dif>0?'up':(dif<0?'down':''))+'">'+(dif>0?'+':'')+ARS.format(dif)+' M</span> vs. día anterior';
+    $('d-reservas').textContent = fecha(u.fecha);
+    linea('c-reservas', s.map(function(x){return etiqueta(x.fecha);}), [{label:'Reservas',data:s.map(function(x){return +(x.valor/1000).toFixed(2);}),color:'#059669',fill:'rgba(5,150,105,.10)'}], function(v){return 'US$ '+ARS.format(v)+' mil M';});
+  }).catch(function(){ fallo(['reservas']); });
+
+  // 4) Inflación mensual INDEC
+  var pIpc = getJSON('https://api.argentinadatos.com/v1/finanzas/indices/inflacion').then(function(s){
+    var u = s[s.length-1], p = s[s.length-2];
+    var mes = new Date(u.fecha+'T12:00:00').toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+    $('v-ipc').textContent = String(u.valor).replace('.',',') + '%';
+    $('s-ipc').textContent = 'mes anterior: ' + String(p.valor).replace('.',',') + '%';
+    $('d-ipc').textContent = mes;
+    var ult12 = s.slice(-12);
+    var acum = (ult12.reduce(function(a,x){return a*(1+x.valor/100);},1)-1)*100;
+    $('v-ipc12').textContent = acum.toFixed(1).replace('.',',') + '%';
+    $('s-ipc12').textContent = 'acumulada, últimos 12 meses';
+    $('d-ipc12').textContent = 'hasta ' + mes;
+    barras('c-ipc', ult12.map(function(x){return new Date(x.fecha+'T12:00:00').toLocaleDateString('es-AR',{month:'short'});}), ult12.map(function(x){return x.valor;}), function(v){return String(v).replace('.',',')+'%';});
+  }).catch(function(){ fallo(['ipc','ipc12']); });
+
+  Promise.allSettled([pCot,pRiesgo,pRes,pIpc]).then(function(){
+    var a = new Date();
+    $('updated-at').textContent = 'Consultado a las ' + a.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}) + ' · hoy ' + hoyISO.split('-').reverse().join('/');
+  });
+}
+function esperarChart(){ if(typeof Chart==='undefined') return setTimeout(esperarChart,120); cargar(); }
+esperarChart();
 </script>
 </body>
 </html>
