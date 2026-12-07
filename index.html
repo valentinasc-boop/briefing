@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Briefing Económico en vivo</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+
 <style>
 :root{color-scheme:light;--ink:#0f172a;--muted:#64748b;--faint:#94a3b8;--line:#e8ebf0;--card:#fff;--bg:#eef1f5;--navy:#1e3a5f;--accent:#2563eb;--up:#059669;--down:#dc2626;}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
@@ -41,6 +41,25 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
 .source-info .desc{font-size:11px;color:var(--faint);margin-top:1px;}
 .foot{font-size:10px;color:var(--faint);text-align:center;margin-top:18px;line-height:1.6;}
 .foot a{color:var(--faint);}
+
+.metric-grid{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));}
+.chart-grid{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));}
+.chart-card{min-width:0;}
+.chart-wrap{overflow:hidden;}
+.chart-wrap canvas{max-width:100%;}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:10px;font-size:12px;color:var(--muted);}
+.note .tools{margin:0 0 8px;}
+.tools input,.tools select,.tools button{font:inherit;color:var(--ink);background:var(--card);border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;max-width:100%;}
+.tools input{width:104px;}
+.tools button{cursor:pointer;}
+.tools button:disabled,button.refresh:disabled{opacity:.65;cursor:default;}
+.tools :focus-visible,button.refresh:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.m-date{overflow-wrap:anywhere;}
+.chart-status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--muted);}
+.chart-status[hidden],canvas[hidden]{display:none;}
+.results{display:block;color:var(--muted);line-height:1.65;font-size:12px;}
+.quicklinks{margin-top:8px;}
+.quicklinks a{color:var(--navy);}
 </style>
 </head>
 <body>
@@ -49,16 +68,17 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
     <div>
       <h1>📰 Briefing Económico</h1>
       <div class="edition" id="edition">—</div>
-      <div class="live">Datos en vivo</div>
+      <div class="live">Consulta de mercado</div>
     </div>
-    <button class="refresh" onclick="cargar()">Actualizar</button>
+    <button class="refresh" id="refresh" type="button">Actualizar</button>
   </div>
 </div>
 
 <div class="body">
-  <div id="updated-at">Cargando datos…</div>
+  <div id="updated-at" role="status">Cargando datos…</div>
 
-  <div class="section-title">Tipo de cambio (venta)</div>
+  <div class="section-title">Tipo de cambio <span id="fx-mode">(venta)</span></div>
+  <div class="tools"><label for="lado">Cotización</label><select id="lado"><option value="venta">Venta</option><option value="compra">Compra</option></select></div>
   <div class="metric-grid">
     <div class="metric accent"><div class="m-label">Dólar Blue</div><div class="m-value" id="v-blue">…</div><div class="m-sub" id="s-blue"></div><div class="m-date" id="d-blue"></div></div>
     <div class="metric"><div class="m-label">Oficial (minorista)</div><div class="m-value" id="v-oficial">…</div><div class="m-sub" id="s-oficial"></div><div class="m-date" id="d-oficial"></div></div>
@@ -68,6 +88,12 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
     <div class="metric"><div class="m-label">Tarjeta</div><div class="m-value" id="v-tarjeta">…</div><div class="m-sub" id="s-tarjeta"></div><div class="m-date" id="d-tarjeta"></div></div>
   </div>
 
+  <details class="note" style="margin-top:10px">
+    <summary>Comparar cuánto cuestan los dólares</summary>
+    <div class="tools" style="margin-top:8px"><label for="usd">Monto en USD</label><input id="usd" inputmode="decimal" type="number" min="0.01" max="1000000000" step="0.01" value="100"><label for="base">Comparar contra</label><select id="base"><option value="bolsa">MEP</option><option value="contadoconliqui">CCL</option><option value="oficial">Oficial</option><option value="mayorista">Mayorista</option><option value="blue">Blue</option><option value="tarjeta">Tarjeta</option></select></div>
+    <output for="usd base" id="comparador" class="results" aria-live="polite"></output>
+    <small>Estimación a precio de venta, sin comisiones. Solo compara diferencias del mismo día.</small>
+  </details>
   <div class="section-title">Indicadores</div>
   <div class="metric-grid">
     <div class="metric"><div class="m-label">Riesgo país</div><div class="m-value" id="v-riesgo">…</div><div class="m-sub" id="s-riesgo"></div><div class="m-date" id="d-riesgo"></div></div>
@@ -77,15 +103,16 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
   </div>
 
   <div class="section-title">Tendencias</div>
+  <div class="tools"><label for="periodo">Período de mercado</label><select id="periodo"><option value="30">30 días</option><option value="90" selected>90 días</option><option value="180">180 días</option></select></div>
   <div class="chart-grid">
-    <div class="chart-card"><h3>Dólar blue y CCL</h3><div class="ch-sub">Venta · últimos 60 días</div><div class="chart-wrap"><canvas id="c-dolar"></canvas></div></div>
-    <div class="chart-card"><h3>Riesgo país</h3><div class="ch-sub">Puntos básicos · últimos 90 días</div><div class="chart-wrap"><canvas id="c-riesgo"></canvas></div></div>
-    <div class="chart-card"><h3>Reservas brutas del BCRA</h3><div class="ch-sub">Miles de millones de USD · últimos 90 días</div><div class="chart-wrap"><canvas id="c-reservas"></canvas></div></div>
-    <div class="chart-card"><h3>Inflación mensual (IPC INDEC)</h3><div class="ch-sub">% mensual · últimos 12 meses</div><div class="chart-wrap"><canvas id="c-ipc"></canvas></div></div>
+    <div class="chart-card"><h3>Dólar blue, MEP y CCL</h3><div class="ch-sub">Compra o venta · según selector</div><div class="chart-wrap"><canvas id="c-dolar" role="img" aria-label="Serie: Dólar blue, MEP y CCL"></canvas><div class="chart-status" id="estado-dolar" hidden></div></div><div class="tools" style="margin:8px 0 0"><button type="button" id="csv-dolar" disabled>Descargar CSV</button></div></div>
+    <div class="chart-card"><h3>Riesgo país</h3><div class="ch-sub">Puntos básicos</div><div class="chart-wrap"><canvas id="c-riesgo" role="img" aria-label="Serie: Riesgo país"></canvas><div class="chart-status" id="estado-riesgo" hidden></div></div><div class="tools" style="margin:8px 0 0"><button type="button" id="csv-riesgo" disabled>Descargar CSV</button></div></div>
+    <div class="chart-card"><h3>Reservas brutas del BCRA</h3><div class="ch-sub">Miles de millones de USD</div><div class="chart-wrap"><canvas id="c-reservas" role="img" aria-label="Serie: Reservas brutas"></canvas><div class="chart-status" id="estado-reservas" hidden></div></div><div class="tools" style="margin:8px 0 0"><button type="button" id="csv-reservas" disabled>Descargar CSV</button></div></div>
+    <div class="chart-card"><h3>Inflación mensual (IPC INDEC)</h3><div class="ch-sub">% mensual · últimos 12 meses</div><div class="chart-wrap"><canvas id="c-ipc" role="img" aria-label="Serie: Inflación mensual"></canvas><div class="chart-status" id="estado-ipc" hidden></div></div><div class="tools" style="margin:8px 0 0"><button type="button" id="csv-ipc" disabled>Descargar CSV</button></div></div>
   </div>
 
   <div class="section-title">Titulares</div>
-  <div class="note">Los titulares del día te llegan a las 7:30 por la tarea programada de ChatGPT. Para el Merval y las acciones, usá los links de abajo.</div>
+  <div class="note">Los titulares del día te llegan a las 7:30 por la tarea programada de ChatGPT.<div class="quicklinks">Para contrastar el brief: <a href="https://www.bcra.gob.ar/estadisticas-indicadores/" target="_blank" rel="noopener">BCRA: indicadores</a> · <a href="https://www.indec.gob.ar/indec/web/Nivel4-Tema-3-5-31" target="_blank" rel="noopener">INDEC: IPC</a> · <a href="https://www.byma.com.ar/" target="_blank" rel="noopener">BYMA: mercado</a></div></div>
 
   <div class="section-title">Fuentes directas</div>
   <div class="sources-grid">
@@ -97,127 +124,252 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
     <a href="https://www.bloomberglinea.com/latinoamerica/" target="_blank" class="source-card"><div class="source-dot" style="background:#553c9a;"></div><div class="source-info"><div class="name">Bloomberg Línea</div><div class="desc">Latinoamérica</div></div></a>
   </div>
 
-  <div class="foot">Datos: <a href="https://dolarapi.com" target="_blank">DolarApi</a> (cotizaciones), <a href="https://argentinadatos.com" target="_blank">ArgentinaDatos</a> (riesgo país, inflación e historia del dólar) y <a href="https://www.bcra.gob.ar/" target="_blank">API del BCRA</a> (reservas).<br>Cada dato muestra la fecha de su última actualización. Los fines de semana y feriados se ve el último cierre.</div>
+  <div class="foot">Datos: <a href="https://dolarapi.com" target="_blank">DolarApi</a> (cotizaciones), <a href="https://argentinadatos.com" target="_blank">ArgentinaDatos</a> (riesgo país, inflación e historia del dólar) y <a href="https://www.bcra.gob.ar/" target="_blank">API del BCRA</a> (reservas).<br>Cada dato muestra la fecha de su última actualización. Las fuentes no actualizan todas a la vez. Si una falla, se identifica el histórico o el dato guardado en este navegador.</div>
 </div>
 
 <script>
-var ARS = new Intl.NumberFormat('es-AR',{maximumFractionDigits:2});
-var charts = {};
-function $(id){return document.getElementById(id);}
-function fecha(s){ // "2026-12-04" o ISO completo
-  var d = new Date(s.length===10 ? s+'T12:00:00' : s);
-  return d.toLocaleDateString('es-AR',{day:'numeric',month:'short'}) + (s.length>10 ? ' ' + d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}) : '');
-}
-function variacion(actual, previo, sufijo){
-  if(previo==null || !isFinite(previo) || previo===0) return '';
-  var p = (actual/previo-1)*100;
-  var cls = p>0.005 ? 'up' : (p<-0.005 ? 'down' : '');
-  var txt = (p>0?'+':'') + p.toFixed(1).replace('.',',') + '%';
-  return '<span class="'+cls+'">'+txt+'</span> ' + (sufijo||'');
-}
-function getJSON(url){ return fetch(url).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); }
-function fallo(ids){ ids.forEach(function(k){ if($('v-'+k)) $('v-'+k).textContent='sin datos'; }); }
 
-// Último valor distinto del de hoy en una serie histórica (para la variación diaria)
-function previoDistintaFecha(serie, campo, fechaHoy){
-  for(var i=serie.length-1;i>=0;i--){ if(serie[i].fecha < fechaHoy) return serie[i][campo]; }
+'use strict';
+const $ = id => document.getElementById(id);
+const tz = 'America/Argentina/Buenos_Aires';
+const number = new Intl.NumberFormat('es-AR', {maximumFractionDigits:2});
+const pct = new Intl.NumberFormat('es-AR', {minimumFractionDigits:1,maximumFractionDigits:1});
+const fmt = (n, unit='') => number.format(n) + unit;
+const signed = (n, f=number) => (n>0?'+':'') + f.format(n);
+const validDate = s => typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s));
+const day = d => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(x=>[x.type,x.value]));
+  return p.year+'-'+p.month+'-'+p.day;
+};
+const labelDay = (s, opts={day:'numeric',month:'short'}) => new Date(s+'T12:00:00Z').toLocaleDateString('es-AR',{...opts,timeZone:tz});
+const labelTime = d => d.toLocaleTimeString('es-AR',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const stamp = (d,t) => labelDay(d)+(t?' · '+labelTime(new Date(t)):'');
+const casas = {blue:'Blue',oficial:'Oficial',mayorista:'Mayorista',bolsa:'MEP',contadoconliqui:'CCL',tarjeta:'Tarjeta'};
+const colors={blue:'#2563eb',contadoconliqui:'#d97706',bolsa:'#059669',riesgo:'#dc2626',reservas:'#059669',ipc:'#1e3a5f'};
+const histKeys=['blue','contadoconliqui','bolsa','oficial'];
+const histBase='https://api.argentinadatos.com/v1/';
+const state={};
+const chartMeta={};
+const charts={};
+const cachePrefix='briefing-live-2026-12:v2:';
+const marketDays = ['dolar','riesgo','reservas','ipc'];
+let chartState='cargando';
+function dataRows(rows, clean) {
+  if(!Array.isArray(rows)) throw Error('Formato inesperado');
+  const data = [...new Map(rows.map(clean).filter(Boolean).map(x=>[x.fecha,x])).values()].sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  if(!data.length) throw Error('Sin observaciones');
+  return data;
+}
+const positive = x => typeof x==='number' && Number.isFinite(x) && x>0;
+const finite = x => typeof x==='number' && Number.isFinite(x);
+const cleanFx = rows => dataRows(rows,x=> x && validDate(x.fecha) && (positive(x.venta)||positive(x.compra)) ? {fecha:x.fecha,venta:positive(x.venta)?x.venta:null,compra:positive(x.compra)?x.compra:null}:null);
+const cleanSeries = rows => dataRows(rows,x=>x && validDate(x.fecha) && finite(x.valor)?{fecha:x.fecha,valor:x.valor}:null);
+function cleanQuotes(rows){
+  if(!Array.isArray(rows)) throw Error('Formato inesperado');
+  const out={};
+  for(const x of rows){
+    if(!x || !Object.hasOwn(casas,x.casa) || typeof x.fechaActualizacion!=='string' || !Number.isFinite(Date.parse(x.fechaActualizacion))) continue;
+    const d=new Date(x.fechaActualizacion);
+    if(!positive(x.venta) && !positive(x.compra)) continue;
+    const prior=out[x.casa];
+    if(!prior || d.getTime()>Date.parse(prior.hora)) out[x.casa]={fecha:day(d),hora:d.toISOString(),venta:positive(x.venta)?x.venta:null,compra:positive(x.compra)?x.compra:null};
+  }
+  if(!Object.keys(out).length) throw Error('Sin cotizaciones');
+  return out;
+}
+async function feed(key,url,normalize){
+  const c=new AbortController();
+  const deadline=setTimeout(()=>c.abort(),9000);
+  try {
+    const resp=await fetch(url,{cache:'no-cache',signal:c.signal});
+    if(!resp.ok) throw Error('HTTP '+resp.status);
+    const data=normalize(await resp.json());
+    state[key]={data,status:'ok'};
+    try{localStorage.setItem(cachePrefix+key,JSON.stringify(data));}catch{}
+  } catch {
+    let data=state[key]?.data;
+    if(!data) try {data=JSON.parse(localStorage.getItem(cachePrefix+key));}catch{}
+    state[key]=data?{data,status:'guardado'}:{data:null,status:'error'};
+  } finally {clearTimeout(deadline);}
+}
+function selectedFx(k,side){
+  const current=state.fx?.data?.[k];
+  const history=state[k]?.data || [];
+  const past=history.findLast(x=>positive(x[side]));
+  if(current && positive(current[side]) && (!past || past.fecha<=current.fecha)){
+    return {...current,valor:current[side],origen:state.fx.status==='guardado'?'DolarApi (guardado)':'DolarApi'};
+  }
+  if(past) return {...past,valor:past[side],origen:state[k].status==='guardado'?'Histórico (guardado)':'Histórico'};
   return null;
 }
-
-function linea(id, labels, datasets, fmt){
-  if(charts[id]) charts[id].destroy();
-  charts[id] = new Chart($(id),{type:'line',data:{labels:labels,datasets:datasets.map(function(d){return {label:d.label,data:d.data,borderColor:d.color,backgroundColor:d.fill||'transparent',fill:!!d.fill,borderWidth:2,tension:.25,pointRadius:0,pointHitRadius:8};})},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{display:datasets.length>1,labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:function(c){return (datasets.length>1?c.dataset.label+': ':'')+fmt(c.parsed.y);}}}},
-      scales:{y:{ticks:{callback:function(v){return fmt(v);},font:{size:10}},grid:{color:'#eef1f5'}},x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:10}}}}}});
+function subText(id, parts){
+  const e=$('s-'+id); e.replaceChildren();
+  for(const [i,p] of parts.entries()){
+    if(i) e.append(' · ');
+    const span=document.createElement('span');
+    span.textContent=p[0]; if(p[1])span.className=p[1];
+    e.append(span);
+  }
 }
-function barras(id, labels, data, fmt){
-  if(charts[id]) charts[id].destroy();
-  charts[id] = new Chart($(id),{type:'bar',data:{labels:labels,datasets:[{data:data,backgroundColor:'#1e3a5f',borderRadius:4}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return fmt(c.parsed.y);}}}},
-      scales:{y:{ticks:{callback:function(v){return fmt(v);},font:{size:10}},grid:{color:'#eef1f5'}},x:{grid:{display:false},ticks:{font:{size:10}}}}}});
+function missing(id){
+  $('v-'+id).textContent='Sin datos'; $('d-'+id).textContent='';
+  subText(id,[]);
 }
-function etiqueta(f){ return new Date(f+'T12:00:00').toLocaleDateString('es-AR',{day:'numeric',month:'short'}); }
-
-function cargar(){
-  var hoy = new Date();
-  $('edition').textContent = hoy.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^./,function(c){return c.toUpperCase();});
-  $('updated-at').textContent = 'Cargando datos…';
-  var hoyISO = hoy.toISOString().slice(0,10);
-
-  // 1) Cotizaciones del momento + historia para variación y gráfico
-  var pCot = Promise.all([
-    getJSON('https://dolarapi.com/v1/dolares'),
-    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/blue').catch(function(){return [];}),
-    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/contadoconliqui').catch(function(){return [];}),
-    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/bolsa').catch(function(){return [];}),
-    getJSON('https://api.argentinadatos.com/v1/cotizaciones/dolares/oficial').catch(function(){return [];})
-  ]).then(function(r){
-    var actual = {}; r[0].forEach(function(x){ actual[x.casa]=x; });
-    var hist = {blue:r[1], contadoconliqui:r[2], bolsa:r[3], oficial:r[4]};
-    ['blue','oficial','mayorista','bolsa','contadoconliqui','tarjeta'].forEach(function(k){
-      var x = actual[k]; if(!x){ fallo([k]); return; }
-      $('v-'+k).textContent = '$' + ARS.format(x.venta);
-      var dia = x.fechaActualizacion.slice(0,10);
-      var prev = hist[k] ? previoDistintaFecha(hist[k],'venta',dia) : null;
-      var sub = variacion(x.venta, prev, 'vs. día anterior');
-      if(k==='contadoconliqui' && actual.mayorista) sub = 'Brecha con mayorista: ' + ((x.venta/actual.mayorista.venta-1)*100).toFixed(1).replace('.',',') + '%';
-      if(k==='blue' && actual.oficial) sub = (sub? sub+' · ' : '') + 'brecha ' + ((x.venta/actual.oficial.venta-1)*100).toFixed(1).replace('.',',') + '%';
-      $('s-'+k).innerHTML = sub;
-      $('d-'+k).textContent = fecha(x.fechaActualizacion);
-    });
-    var b = r[1].slice(-60), c = r[2].slice(-60);
-    var mapaC = {}; c.forEach(function(x){ mapaC[x.fecha]=x.venta; });
-    if(b.length) linea('c-dolar', b.map(function(x){return etiqueta(x.fecha);}),
-      [{label:'Blue',data:b.map(function(x){return x.venta;}),color:'#2563eb'},
-       {label:'CCL',data:b.map(function(x){return mapaC[x.fecha]!=null?mapaC[x.fecha]:null;}),color:'#d97706'}],
-      function(v){return '$'+ARS.format(v);});
-  }).catch(function(){ fallo(['blue','oficial','mayorista','bolsa','contadoconliqui','tarjeta']); });
-
-  // 2) Riesgo país
-  var pRiesgo = getJSON('https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais').then(function(s){
-    var u = s[s.length-1], p = s[s.length-2];
-    $('v-riesgo').textContent = ARS.format(u.valor) + ' pb';
-    var dif = u.valor - p.valor;
-    $('s-riesgo').innerHTML = '<span class="'+(dif<0?'up':(dif>0?'down':''))+'">'+(dif>0?'+':'')+dif+' pb</span> vs. cierre anterior';
-    $('d-riesgo').textContent = fecha(u.fecha);
-    var t = s.slice(-90);
-    linea('c-riesgo', t.map(function(x){return etiqueta(x.fecha);}), [{label:'Riesgo país',data:t.map(function(x){return x.valor;}),color:'#dc2626',fill:'rgba(220,38,38,.08)'}], function(v){return ARS.format(v);});
-  }).catch(function(){ fallo(['riesgo']); });
-
-  // 3) Reservas BCRA (variable 1, en millones de USD; viene de la más nueva a la más vieja)
-  var pRes = getJSON('https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/1?limit=90').then(function(j){
-    var s = j.results[0].detalle.slice().reverse();
-    var u = s[s.length-1], p = s[s.length-2];
-    $('v-reservas').textContent = 'US$ ' + ARS.format(Math.round(u.valor)) + ' M';
-    var dif = Math.round(u.valor - p.valor);
-    $('s-reservas').innerHTML = '<span class="'+(dif>0?'up':(dif<0?'down':''))+'">'+(dif>0?'+':'')+ARS.format(dif)+' M</span> vs. día anterior';
-    $('d-reservas').textContent = fecha(u.fecha);
-    linea('c-reservas', s.map(function(x){return etiqueta(x.fecha);}), [{label:'Reservas',data:s.map(function(x){return +(x.valor/1000).toFixed(2);}),color:'#059669',fill:'rgba(5,150,105,.10)'}], function(v){return 'US$ '+ARS.format(v)+' mil M';});
-  }).catch(function(){ fallo(['reservas']); });
-
-  // 4) Inflación mensual INDEC
-  var pIpc = getJSON('https://api.argentinadatos.com/v1/finanzas/indices/inflacion').then(function(s){
-    var u = s[s.length-1], p = s[s.length-2];
-    var mes = new Date(u.fecha+'T12:00:00').toLocaleDateString('es-AR',{month:'long',year:'numeric'});
-    $('v-ipc').textContent = String(u.valor).replace('.',',') + '%';
-    $('s-ipc').textContent = 'mes anterior: ' + String(p.valor).replace('.',',') + '%';
-    $('d-ipc').textContent = mes;
-    var ult12 = s.slice(-12);
-    var acum = (ult12.reduce(function(a,x){return a*(1+x.valor/100);},1)-1)*100;
-    $('v-ipc12').textContent = acum.toFixed(1).replace('.',',') + '%';
-    $('s-ipc12').textContent = 'acumulada, últimos 12 meses';
-    $('d-ipc12').textContent = 'hasta ' + mes;
-    barras('c-ipc', ult12.map(function(x){return new Date(x.fecha+'T12:00:00').toLocaleDateString('es-AR',{month:'short'});}), ult12.map(function(x){return x.valor;}), function(v){return String(v).replace('.',',')+'%';});
-  }).catch(function(){ fallo(['ipc','ipc12']); });
-
-  Promise.allSettled([pCot,pRiesgo,pRes,pIpc]).then(function(){
-    var a = new Date();
-    $('updated-at').textContent = 'Consultado a las ' + a.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}) + ' · hoy ' + hoyISO.split('-').reverse().join('/');
-  });
+const direction = n => n>0?'up':n<0?'down':'';
+function renderFx(){
+  const side=$('lado').value;
+  $('fx-mode').textContent='('+side+')';
+  for(const k of Object.keys(casas)){
+    const x=selectedFx(k,side);
+    if(!x){missing(k);continue;}
+    $('v-'+k).textContent='$'+fmt(x.valor);
+    $('d-'+k).textContent=stamp(x.fecha,x.hora)+' · '+x.origen;
+    const prev=(state[k]?.data||[]).findLast(p=>p.fecha<x.fecha&&positive(p[side]));
+    const parts=[];
+    if(prev){
+      const change=(x.valor/prev[side]-1)*100;
+      parts.push([signed(change,pct)+'% vs. '+labelDay(prev.fecha),direction(change)]);
+    }
+    const baseKey={blue:'oficial',bolsa:'mayorista',contadoconliqui:'mayorista'}[k];
+    const base = baseKey && selectedFx(baseKey,side);
+    if(base && base.fecha===x.fecha) parts.push(['Brecha vs. '+casas[baseKey]+': '+signed((x.valor/base.valor-1)*100,pct)+'%']);
+    else if(base) parts.push(['Sin brecha comparable vs. '+casas[baseKey]+' (fechas distintas)']);
+    subText(k,parts);
+  }
+  compare();
 }
-function esperarChart(){ if(typeof Chart==='undefined') return setTimeout(esperarChart,120); cargar(); }
-esperarChart();
+function compare(){
+  const out=$('comparador');
+  const usd=$('usd').valueAsNumber;
+  const baseKey=$('base').value;
+  out.replaceChildren();
+  if(!positive(usd) || usd>1e9){out.textContent='Ingresá un monto mayor a 0 y de hasta USD 1.000.000.000.';return;}
+  const ref=selectedFx(baseKey,'venta');
+  let count=0;
+  for(const [k,title] of Object.entries(casas)){
+    const q=selectedFx(k,'venta');
+    if(!q) continue;
+    count++;
+    const row=document.createElement('div');
+    const diff=ref && k!==baseKey && q.fecha===ref.fecha ? ' · '+signed((q.valor-ref.valor)*usd)+' ARS vs. '+casas[baseKey]: '';
+    row.textContent=title+': ARS '+fmt(q.valor*usd)+' · '+labelDay(q.fecha)+diff;
+    out.append(row);
+  }
+  if(!count)out.textContent='No hay cotizaciones para calcular.';
+  else if(!ref)out.append('No hay una cotización disponible para la referencia seleccionada.');
+}
+function renderIndicators(){
+  for(const [key, unit, prefix, better] of [['riesgo',' pb','',-1],['reservas',' M','US$ ',1]]){
+    const rows=state[key]?.data||[];
+    const u=rows.at(-1), p=rows.at(-2);
+    if(!u){missing(key);continue;}
+    $('v-'+key).textContent=prefix+fmt(Math.round(u.valor),unit);
+    $('d-'+key).textContent=labelDay(u.fecha)+' · '+(key==='reservas'?'BCRA':'ArgentinaDatos')+(state[key].status==='guardado'?' (guardado)':'');
+    const diff=p ? Math.round(u.valor-p.valor) : null;
+    subText(key,p?[[signed(diff)+unit+' vs. '+labelDay(p.fecha),direction(diff*better)]]:[]);
+  }
+  const ix=state.ipc?.data||[];
+  const u=ix.at(-1), p=ix.at(-2);
+  if(!u){missing('ipc');missing('ipc12');return;}
+  const month=labelDay(u.fecha,{month:'long',year:'numeric'});
+  const cache=state.ipc.status==='guardado'?' · guardado':'';
+  $('v-ipc').textContent=fmt(u.valor,'%');
+  $('d-ipc').textContent=month+cache;
+  subText('ipc',p?[['Anterior: '+fmt(p.valor,'%')+' · '+labelDay(p.fecha,{month:'long',year:'numeric'})]]:[]);
+  const recent=ix.slice(-12);
+  const serial=s=>Number(s.slice(0,4))*12+Number(s.slice(5,7));
+  if(recent.length!==12 || !recent.every((x,i)=>serial(x.fecha)===serial(recent[0].fecha)+i)){missing('ipc12');return;}
+  $('v-ipc12').textContent=pct.format((recent.reduce((a,x)=>a*(1+x.valor/100),1)-1)*100)+'%';
+  $('d-ipc12').textContent='Hasta '+month+cache;
+  subText('ipc12',[['Acumulada · 12 meses']]);
+}
+function range(rows,n){
+  if(!rows.length)return [];
+  const max=Date.parse(rows.at(-1).fecha), min=max-(n-1)*86400000;
+  return rows.filter(x=>Date.parse(x.fecha)>=min);
+}
+function buildChartData(){
+  const n=Number($('periodo').value), side=$('lado').value;
+  const fxKeys=['blue','bolsa','contadoconliqui'];
+  const fxSeries=fxKeys.map(k=>state[k]?.data||[]);
+  const all=[...new Set(fxSeries.flatMap(rows=>rows.filter(x=>positive(x[side])).map(x=>x.fecha)))].sort();
+  const days=range(all.map(fecha=>({fecha})),n).map(x=>x.fecha);
+  const maps=fxSeries.map(rows=>new Map(rows.map(x=>[x.fecha,x[side]])));
+  chartMeta.dolar={days, sets:fxKeys.map((k,i)=>({label:casas[k]+(state[k]?.status==='guardado'?' (guardado)':''),data:days.map(d=>maps[i].get(d)??null),color:colors[k]})).filter(s=>s.data.some(positive)), fmt:v=>'$'+fmt(v), axis:'ARS por USD'};
+  for(const [k,name,unit] of [['riesgo','Riesgo país','pb'],['reservas','Reservas','millones de USD'],['ipc','IPC mensual','%']]){
+    const series=state[k]?.data||[];
+    const rows=k==='ipc'?series.slice(-12):range(series,n);
+    chartMeta[k]={days:rows.map(x=>x.fecha),sets:[{label:name+(state[k]?.status==='guardado'?' (guardado)':''),data:rows.map(x=>x.valor),color:colors[k]}],fmt:v=>k==='reservas'?'US$ '+fmt(v/1000)+' mil M':fmt(v,k==='ipc'?'%':' pb'),axis:unit};
+  }
+}
+function renderCharts(){
+  buildChartData();
+  for(const k of marketDays){
+    const m=chartMeta[k], canvas=$('c-'+k), status=$('estado-'+k);
+    const hasData=!!m.days.length && !!m.sets.length;
+    $('csv-'+k).disabled=!hasData;
+    if(charts[k]){charts[k].destroy();delete charts[k];}
+    canvas.hidden=!hasData || chartState!=='listo';
+    status.hidden=!canvas.hidden;
+    if(canvas.hidden){
+      status.textContent=!hasData?'No hay datos históricos disponibles.':chartState==='cargando'?'Cargando gráfico…':'Gráfico no disponible. Podés descargar los datos.';
+      continue;
+    }
+    try{
+      charts[k]=new Chart(canvas,{type:k==='ipc'?'bar':'line',
+        data:{labels:m.days.map(x=>labelDay(x,k==='ipc'?{month:'short',year:'2-digit'}:undefined)),datasets:m.sets.map(s=>({label:s.label,data:s.data,borderColor:s.color,backgroundColor:k==='ipc'?s.color:'transparent',borderWidth:k==='ipc'?0:2,borderRadius:4,tension:.2,pointRadius:m.days.length===1?3:0,pointHitRadius:10,spanGaps:true}))},
+        options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:k==='dolar',labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+m.fmt(c.parsed.y)}}},scales:{y:{ticks:{callback:v=>m.fmt(v),font:{size:10}},grid:{color:'#eef1f5'}},x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:10}}}}}});
+    } catch {
+      canvas.hidden=true;status.hidden=false;status.textContent='Gráfico no disponible. Podés descargar los datos.';
+    }
+  }
+}
+function csvText(k){
+  const m=chartMeta[k], axis= k==='dolar'?m.axis+' ('+$('lado').value+')':m.axis;
+  return ['Fecha;'+m.sets.map(x=>x.label+' ['+axis+']').join(';'), ...m.days.map((d,i)=>[d,...m.sets.map(s=>s.data[i]==null?'':String(s.data[i]).replace('.',','))].join(';'))].join('\r\n');
+}
+function download(k){
+  if(!chartMeta[k]?.days.length || !chartMeta[k]?.sets.length) return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff',csvText(k)],{type:'text/csv;charset=utf-8'}));
+  a.download='briefing-'+k+'.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function cargar(){
+  const button=$('refresh');
+  if(button.disabled)return;
+  button.disabled=true;
+  $('edition').textContent=new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:tz});
+  $('updated-at').textContent='Consultando fuentes…';
+  const process = (jobs,draw) => Promise.all(jobs).then(draw);
+  try{
+    await Promise.all([
+      process([feed('fx','https://dolarapi.com/v1/dolares',cleanQuotes),...histKeys.map(k=>feed(k,histBase+'cotizaciones/dolares/'+k,cleanFx))],()=>{renderFx();renderCharts();}),
+      ...[['riesgo',histBase+'finanzas/indices/riesgo-pais',cleanSeries],['ipc',histBase+'finanzas/indices/inflacion',cleanSeries],['reservas','https://api.bcra.gob.ar/estadisticas/v4.0/monetarias/1?limit=180',x=>cleanSeries(x?.results?.[0]?.detalle)]].map(([key,url,normalize])=>process([feed(key,url,normalize)],()=>{renderIndicators();renderCharts();}))
+    ]);
+    const failed=Object.values(state).filter(x=>x.status!=='ok').length;
+    const current=new Date();
+    $('updated-at').textContent='Consulta: '+stamp(day(current),current.toISOString())+' (Buenos Aires)'+(failed?' · '+failed+(failed===1?' consulta sin respuesta':' consultas sin respuesta'):'');
+  }finally{button.disabled=false;}
+}
+function loadCharts(){
+  const script=document.createElement('script');
+  script.src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js";
+  script.integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi";
+  script.crossOrigin='anonymous';
+  const timer=setTimeout(()=>{chartState='falló';renderCharts();},10000);
+  script.onload=()=>{clearTimeout(timer);chartState=typeof Chart==='function'?'listo':'falló';renderCharts();};
+  script.onerror=()=>{clearTimeout(timer);chartState='falló';renderCharts();};
+  document.head.append(script);
+}
+$('refresh').addEventListener('click',cargar);
+$('lado').addEventListener('change',()=>{renderFx();renderCharts();});
+$('periodo').addEventListener('change',renderCharts);
+$('usd').addEventListener('input',compare);
+$('base').addEventListener('change',compare);
+for(const k of marketDays)$('csv-'+k).addEventListener('click',()=>download(k));
+loadCharts();
+cargar();
+
 </script>
 </body>
 </html>
