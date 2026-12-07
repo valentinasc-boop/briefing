@@ -60,6 +60,47 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
 .results{display:block;color:var(--muted);line-height:1.65;font-size:12px;}
 .quicklinks{margin-top:8px;}
 .quicklinks a{color:var(--navy);}
+
+/* Comparador: mismo lenguaje visual del tablero, con lectura en columnas. */
+.fx-compare{margin-top:10px;padding:0;overflow:hidden;}
+.fx-compare summary{list-style:none;cursor:pointer;display:flex;gap:12px;align-items:center;padding:13px 15px;color:var(--ink);}
+.fx-compare summary::-webkit-details-marker{display:none;}
+.fx-compare summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;}
+.fx-compare .cmp-icon{display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:9px;background:#eef3fb;color:var(--navy);font-size:17px;font-weight:750;}
+.fx-compare summary strong,.fx-compare summary small{display:block;}
+.fx-compare summary small{font-size:11px;color:var(--muted);}
+.fx-compare summary::after{content:'';margin-left:auto;margin-right:4px;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);flex-shrink:0;}
+.fx-compare[open] summary::after{transform:rotate(225deg);}
+.cmp-body{padding:12px 15px 14px;border-top:1px solid var(--line);}
+.cmp-controls{display:flex;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px;}
+.cmp-control{display:grid;gap:4px;flex:0 1 164px;min-width:0;font-size:11px;font-weight:650;color:#475569;}
+.cmp-control input,.cmp-control select{min-height:36px;min-width:0;width:100%;padding:5px 9px;border:1px solid #cbd5e1;border-radius:8px;background:var(--card);font:inherit;font-size:14px;color:var(--ink);}
+.cmp-control :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.cmp-table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;font-size:13px;}
+.cmp-table th,.cmp-table td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);vertical-align:middle;}
+.cmp-table th:first-child{text-align:left;}
+.cmp-table thead th{background:#f3f6fa;color:#475569;font-size:11px;font-weight:700;}
+.cmp-table thead th:first-child{border-top-left-radius:8px;}
+.cmp-table thead th:last-child{border-top-right-radius:8px;}
+.cmp-table tbody th{color:var(--ink);font-weight:680;overflow-wrap:anywhere;}
+.cmp-table .cmp-amount{color:var(--ink);font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.cmp-table .cmp-date,.cmp-table .cmp-na{font-size:11px;font-weight:400;color:#54647a;}
+.cmp-table .cmp-date{display:block;margin-top:2px;}
+.cmp-table .cmp-ref{background:#eff5ff;}
+.cmp-badge{display:inline-block;padding:2px 7px;border-radius:7px;background:#e9eff9;color:#24466f;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:100%;}
+.cmp-more{background:#fef0ec;color:#9b3828;}
+.cmp-less{background:#e7f5ec;color:#146344;}
+.cmp-note,.cmp-status{color:#475569;font-size:11px;margin-top:8px;}
+.cmp-status:empty{display:none;}
+.news-intro strong{display:block;color:var(--ink);}
+.news-intro p{margin-top:3px;}
+.news-label{font-size:12px;color:#475569;margin:12px 0 6px 2px;}
+@media(max-width:550px){
+  .cmp-control{flex:1 1 115px;}
+  .cmp-table th,.cmp-table td{padding:8px 5px;}
+  .cmp-table .cmp-amount{font-size:13px;}
+  .cmp-badge{padding:2px 4px;}
+}
 </style>
 </head>
 <body>
@@ -88,11 +129,20 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
     <div class="metric"><div class="m-label">Tarjeta</div><div class="m-value" id="v-tarjeta">…</div><div class="m-sub" id="s-tarjeta"></div><div class="m-date" id="d-tarjeta"></div></div>
   </div>
 
-  <details class="note" style="margin-top:10px">
-    <summary>Comparar cuánto cuestan los dólares</summary>
-    <div class="tools" style="margin-top:8px"><label for="usd">Monto en USD</label><input id="usd" inputmode="decimal" type="number" min="0.01" max="1000000000" step="0.01" value="100"><label for="base">Comparar contra</label><select id="base"><option value="bolsa">MEP</option><option value="contadoconliqui">CCL</option><option value="oficial">Oficial</option><option value="mayorista">Mayorista</option><option value="blue">Blue</option><option value="tarjeta">Tarjeta</option></select></div>
-    <output for="usd base" id="comparador" class="results" aria-live="polite"></output>
-    <small>Estimación a precio de venta, sin comisiones. Solo compara diferencias del mismo día.</small>
+  <details class="note fx-compare">
+    <summary><span class="cmp-icon" aria-hidden="true">$</span><span><strong>Comparador de dólares</strong><small>Cuántos pesos necesitás para comprar USD</small></span></summary>
+    <div class="cmp-body">
+      <div class="cmp-controls">
+        <label class="cmp-control" for="usd">Monto a comprar (USD)<input id="usd" inputmode="decimal" type="number" min="0.01" max="1000000000" step="0.01" value="100"></label>
+        <label class="cmp-control" for="base">Comparar contra<select id="base"><option value="bolsa">MEP</option><option value="contadoconliqui">CCL</option><option value="oficial">Oficial</option><option value="mayorista">Mayorista</option><option value="blue">Blue</option><option value="tarjeta">Tarjeta</option></select></label>
+      </div>
+      <table class="cmp-table" id="cmp-table" aria-label="Costo estimado para comprar dólares" aria-describedby="cmp-note">
+        <thead><tr><th scope="col">Cotización</th><th scope="col">Total (ARS)</th><th id="cmp-delta" scope="col">Dif. vs. MEP (ARS)</th></tr></thead>
+        <tbody id="comparador"></tbody>
+      </table>
+      <p class="cmp-status" id="cmp-status" role="status"></p>
+      <p class="cmp-note" id="cmp-note">Usa el precio de venta, sin comisiones. Las diferencias solo se calculan con cotizaciones de la misma fecha.</p>
+    </div>
   </details>
   <div class="section-title">Indicadores</div>
   <div class="metric-grid">
@@ -111,17 +161,24 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
     <div class="chart-card"><h3>Inflación mensual (IPC INDEC)</h3><div class="ch-sub">% mensual · últimos 12 meses</div><div class="chart-wrap"><canvas id="c-ipc" role="img" aria-label="Serie: Inflación mensual"></canvas><div class="chart-status" id="estado-ipc" hidden></div></div><div class="tools" style="margin:8px 0 0"><button type="button" id="csv-ipc" disabled>Descargar CSV</button></div></div>
   </div>
 
-  <div class="section-title">Titulares</div>
-  <div class="note">Los titulares del día te llegan a las 7:30 por la tarea programada de ChatGPT.<div class="quicklinks">Para contrastar el brief: <a href="https://www.bcra.gob.ar/estadisticas-indicadores/" target="_blank" rel="noopener">BCRA: indicadores</a> · <a href="https://www.indec.gob.ar/indec/web/Nivel4-Tema-3-5-31" target="_blank" rel="noopener">INDEC: IPC</a> · <a href="https://www.byma.com.ar/" target="_blank" rel="noopener">BYMA: mercado</a></div></div>
+  <div class="section-title">Noticias y fuentes</div>
+  <div class="note news-intro"><strong>Para seguir las noticias</strong><p>Este tablero no muestra titulares ni replica el brief diario. Los enlaces de abajo abren la cobertura de cada medio.</p></div>
 
-  <div class="section-title">Fuentes directas</div>
+  <h3 class="news-label">Medios económicos</h3>
   <div class="sources-grid">
     <a href="https://www.infobae.com/economia/" target="_blank" class="source-card"><div class="source-dot" style="background:#e53e3e;"></div><div class="source-info"><div class="name">Infobae</div><div class="desc">Economía</div></div></a>
     <a href="https://www.ambito.com/economia" target="_blank" class="source-card"><div class="source-dot" style="background:#2b6cb0;"></div><div class="source-info"><div class="name">Ámbito</div><div class="desc">Mercados y finanzas</div></div></a>
     <a href="https://www.cronista.com/economia-politica/" target="_blank" class="source-card"><div class="source-dot" style="background:#276749;"></div><div class="source-info"><div class="name">El Cronista</div><div class="desc">Economía y política</div></div></a>
     <a href="https://www.lanacion.com.ar/economia/" target="_blank" class="source-card"><div class="source-dot" style="background:#1a365d;"></div><div class="source-info"><div class="name">La Nación</div><div class="desc">Economía</div></div></a>
-    <a href="https://www.byma.com.ar/" target="_blank" class="source-card"><div class="source-dot" style="background:#744210;"></div><div class="source-info"><div class="name">BYMA</div><div class="desc">Merval y acciones</div></div></a>
+    
     <a href="https://www.bloomberglinea.com/latinoamerica/" target="_blank" class="source-card"><div class="source-dot" style="background:#553c9a;"></div><div class="source-info"><div class="name">Bloomberg Línea</div><div class="desc">Latinoamérica</div></div></a>
+  </div>
+
+  <h3 class="news-label">Datos oficiales y de mercado</h3>
+  <div class="sources-grid">
+    <a href="https://www.bcra.gob.ar/estadisticas-indicadores/" target="_blank" rel="noopener" class="source-card"><div class="source-dot" style="background:#1e3a5f;"></div><div class="source-info"><div class="name">BCRA</div><div class="desc">Reservas e indicadores</div></div></a>
+    <a href="https://www.indec.gob.ar/indec/web/Nivel4-Tema-3-5-31" target="_blank" rel="noopener" class="source-card"><div class="source-dot" style="background:#276749;"></div><div class="source-info"><div class="name">INDEC</div><div class="desc">Inflación (IPC)</div></div></a>
+    <a href="https://www.byma.com.ar/" target="_blank" rel="noopener" class="source-card"><div class="source-dot" style="background:#744210;"></div><div class="source-info"><div class="name">BYMA</div><div class="desc">Merval y acciones</div></div></a>
   </div>
 
   <div class="foot">Datos: <a href="https://dolarapi.com" target="_blank">DolarApi</a> (cotizaciones), <a href="https://argentinadatos.com" target="_blank">ArgentinaDatos</a> (riesgo país, inflación e historia del dólar) y <a href="https://www.bcra.gob.ar/" target="_blank">API del BCRA</a> (reservas).<br>Cada dato muestra la fecha de su última actualización. Las fuentes no actualizan todas a la vez. Si una falla, se identifica el histórico o el dato guardado en este navegador.</div>
@@ -239,24 +296,49 @@ function renderFx(){
   compare();
 }
 function compare(){
-  const out=$('comparador');
+  const out=$('comparador'), table=$('cmp-table'), status=$('cmp-status');
   const usd=$('usd').valueAsNumber;
   const baseKey=$('base').value;
   out.replaceChildren();
-  if(!positive(usd) || usd>1e9){out.textContent='Ingresá un monto mayor a 0 y de hasta USD 1.000.000.000.';return;}
+  status.textContent='';
+  table.hidden=true;
+  $('cmp-delta').textContent='Dif. vs. '+casas[baseKey]+' (ARS)';
+  if(!positive(usd) || usd>1e9){status.textContent='Ingresá un monto mayor a 0 y de hasta USD 1.000.000.000.';return;}
   const ref=selectedFx(baseKey,'venta');
-  let count=0;
   for(const [k,title] of Object.entries(casas)){
     const q=selectedFx(k,'venta');
-    if(!q) continue;
-    count++;
-    const row=document.createElement('div');
-    const diff=ref && k!==baseKey && q.fecha===ref.fecha ? ' · '+signed((q.valor-ref.valor)*usd)+' ARS vs. '+casas[baseKey]: '';
-    row.textContent=title+': ARS '+fmt(q.valor*usd)+' · '+labelDay(q.fecha)+diff;
+    const row=document.createElement('tr');
+    const name=document.createElement('th');
+    name.scope='row';
+    name.textContent=title;
+    const date=document.createElement('span');
+    date.className='cmp-date';
+    date.textContent=q?labelDay(q.fecha)+(q.origen.includes('guardado')?' · guardado':''):'Sin cotización';
+    name.append(date);
+    const amt=document.createElement('td');
+    amt.className=q?'cmp-amount':'cmp-na';
+    amt.textContent=q?fmt(q.valor*usd):'—';
+    const delta=document.createElement('td');
+    const tag=document.createElement('span');
+    if(k===baseKey){
+      row.className='cmp-ref';
+      tag.className='cmp-badge';
+      tag.textContent='Referencia';
+    }else if(q && ref && q.fecha===ref.fecha){
+      const diff=Math.round((q.valor-ref.valor)*usd*100)/100;
+      tag.className='cmp-badge'+(diff>0?' cmp-more':diff<0?' cmp-less':'');
+      tag.textContent=signed(diff);
+    }else{
+      tag.className='cmp-na';
+      tag.textContent=q && ref?'Otra fecha':'—';
+    }
+    delta.append(tag);
+    row.append(name,amt,delta);
     out.append(row);
   }
-  if(!count)out.textContent='No hay cotizaciones para calcular.';
-  else if(!ref)out.append('No hay una cotización disponible para la referencia seleccionada.');
+  if(!Object.keys(casas).some(k=>selectedFx(k,'venta'))){status.textContent='No hay cotizaciones para calcular.';return;}
+  table.hidden=false;
+  if(!ref)status.textContent='No hay una cotización disponible para la referencia seleccionada.';
 }
 function renderIndicators(){
   for(const [key, unit, prefix, better] of [['riesgo',' pb','',-1],['reservas',' M','US$ ',1]]){
