@@ -101,6 +101,15 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
   .cmp-table .cmp-amount{font-size:13px;}
   .cmp-badge{padding:2px 4px;}
 }
+
+.news-status{font-size:12px;color:var(--muted);margin:0 0 10px;}
+.news-list{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.news-list li+li{border-top:1px solid var(--line);}
+.news-list a{display:block;padding:12px 14px;text-decoration:none;color:var(--ink);}
+.news-list a:hover,.news-list a:focus-visible{background:#f6f9ff;color:var(--accent);}
+.news-list a:focus-visible{outline:2px solid var(--accent);outline-offset:-3px;}
+.news-meta{display:block;color:var(--muted);font-size:11px;margin-bottom:4px;}
+.news-headline{display:block;font-size:14px;font-weight:650;line-height:1.4;overflow-wrap:anywhere;}
 </style>
 </head>
 <body>
@@ -161,9 +170,13 @@ button.refresh:hover{background:rgba(255,255,255,.18);}
     <div class="chart-card"><h3>Inflación mensual (IPC INDEC)</h3><div class="ch-sub">% mensual · últimos 12 meses</div><div class="chart-wrap"><canvas id="c-ipc" role="img" aria-label="Serie: Inflación mensual"></canvas><div class="chart-status" id="estado-ipc" hidden></div></div><div class="tools" style="margin:8px 0 0"><button type="button" id="csv-ipc" disabled>Descargar CSV</button></div></div>
   </div>
 
-  <div class="section-title">Noticias y fuentes</div>
-  <div class="note news-intro"><strong>Para seguir las noticias</strong><p>Este tablero no muestra titulares ni replica el brief diario. Los enlaces de abajo abren la cobertura de cada medio.</p></div>
+  <section aria-labelledby="titulares-heading">
+    <h2 class="section-title" id="titulares-heading">Titulares económicos</h2>
+    <p class="news-status" id="news-status" role="status">Consultando la edición de noticias…</p>
+    <ul class="news-list" id="news-list" hidden></ul>
+  </section>
 
+  <div class="section-title">Fuentes para consultar</div>
   <h3 class="news-label">Medios económicos</h3>
   <div class="sources-grid">
     <a href="https://www.infobae.com/economia/" target="_blank" class="source-card"><div class="source-dot" style="background:#e53e3e;"></div><div class="source-info"><div class="name">Infobae</div><div class="desc">Economía</div></div></a>
@@ -416,12 +429,72 @@ function download(k){
   a.href=URL.createObjectURL(new Blob(['\ufeff',csvText(k)],{type:'text/csv;charset=utf-8'}));
   a.download='briefing-'+k+'.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
+
+const newsUrl='https://raw.githubusercontent.com/valentinasc-boop/briefing/news-data/news.json';
+const newsHosts={'Ámbito':'www.ambito.com','iProfesional':'www.iprofesional.com'};
+const newsClock=new Intl.DateTimeFormat('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:tz});
+function cleanNews(data){
+  const updated=Date.parse(data?.updatedAt);
+  if(!Number.isFinite(updated)||updated>Date.now()+300000||!Array.isArray(data?.items))throw Error('news edition');
+  const items=[],seen=new Set();
+  for(const row of data.items){
+    if(!row||typeof row.title!=='string'||!row.title.trim()||row.title.length>260||
+       !Object.hasOwn(newsHosts,row.source)||!['Economía','Mercados'].includes(row.topic))continue;
+    const published=Date.parse(row.publishedAt);
+    if(!Number.isFinite(published)||published>updated||published<updated-3*86400000)continue;
+    try{
+      const url=new URL(row.url);
+      if(url.protocol!=='https:'||url.host!==newsHosts[row.source]||url.username||url.password||seen.has(url.href))continue;
+      seen.add(url.href);
+      items.push({...row,url:url.href,published});
+    }catch{}
+  }
+  if(!items.length)throw Error('news empty');
+  return {updated,partial:data.partial===true,items:items.sort((a,b)=>b.published-a.published).slice(0,6)};
+}
+let newsEdition=null;
+async function loadNews(){
+  const status=$('news-status'),list=$('news-list');
+  let saved=false;
+  const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),6500);
+  try{
+    const resp=await fetch(newsUrl,{cache:'no-cache',signal:ctrl.signal,credentials:'omit'});
+    if(!resp.ok)throw Error('news HTTP');
+    const raw=await resp.json();
+    const fresh=cleanNews(raw);
+    if(!newsEdition||fresh.updated>=newsEdition.updated){
+      newsEdition=fresh;
+      try{localStorage.setItem(cachePrefix+'news',JSON.stringify(raw));}catch{}
+    }else saved=true;
+  }catch{
+    saved=true;
+    if(!newsEdition)try{newsEdition=cleanNews(JSON.parse(localStorage.getItem(cachePrefix+'news')));}catch{}
+  }finally{clearTimeout(timer);}
+  if(!newsEdition){
+    status.textContent='No pude cargar los titulares. Podés abrir los medios desde Fuentes para consultar.';
+    return;
+  }
+  const old=Date.now()-newsEdition.updated>36*3600000;
+  status.textContent=(saved||old?'Última edición disponible: ':'Edición diaria: ')+newsClock.format(newsEdition.updated)+' (Buenos Aires)'+(newsEdition.partial?' · Algunas fuentes no respondieron':'');
+  list.replaceChildren();
+  for(const item of newsEdition.items){
+    const li=document.createElement('li'),a=document.createElement('a');
+    a.href=item.url;a.target='_blank';a.rel='noopener noreferrer';
+    const meta=document.createElement('span'),headline=document.createElement('span');
+    meta.className='news-meta';meta.textContent=item.source+' · '+item.topic+' · '+newsClock.format(item.published);
+    headline.className='news-headline';headline.textContent=item.title;
+    a.append(meta,headline);li.append(a);list.append(li);
+  }
+  list.hidden=false;
+}
+
 async function cargar(){
   const button=$('refresh');
   if(button.disabled)return;
   button.disabled=true;
   $('edition').textContent=new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:tz});
   $('updated-at').textContent='Consultando fuentes…';
+  void loadNews();
   const process = (jobs,draw) => Promise.all(jobs).then(draw);
   try{
     await Promise.all([
