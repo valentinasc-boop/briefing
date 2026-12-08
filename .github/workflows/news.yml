@@ -1,0 +1,30 @@
+name: Actualizar titulares
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 10 * * *'
+permissions:
+  contents: write
+concurrency: briefing-news
+jobs:
+  titulares:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obtener titulares y actualizar la edición
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/update-news.py "$RUNNER_TEMP/news.json"
+          # The data branch is separate from the branch served by Pages.
+          if git ls-remote --exit-code --heads origin news-data >/dev/null; then
+            git fetch --depth=1 origin refs/heads/news-data
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan news-data
+          fi
+          cp "$RUNNER_TEMP/news.json" news.json
+          git add news.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Actualizar edición de titulares'
+          git push origin HEAD:refs/heads/news-data
